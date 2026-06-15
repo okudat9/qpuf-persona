@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QPUF-Persona Console</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap');
+
+  :root {
+    --bg:       #04080f;
+    --bg2:      #070e1a;
+    --bg3:      #0a1422;
+    --panel:    #0d1a2e;
+    --border:   #1a3050;
+    --cyan:     #00e5ff;
+    --cyan2:    #00b4cc;
+    --teal:     #00ffd2;
+    --amber:    #ffb700;
+    --red:      #ff3c6e;
+    --green:    #39ff6e;
+    --purple:   #a855f7;
+    --text:     #c8dff0;
+    --text2:    #6a9bbf;
+    --text3:    #3d6080;
+    --glow:     0 0 12px rgba(0,229,255,0.5);
+    --glow2:    0 0 20px rgba(0,229,255,0.3);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'Share Tech Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Scanlines overlay ── */
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px,
+      rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px
+    );
+    pointer-events:none; z-index:1000;
+  }
+
+  /* ── Header ── */
+  header {
+    background: linear-gradient(90deg, var(--bg2), var(--bg3));
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+    position:relative;
+    overflow:hidden;
+  }
+  header::after {
+    content:'';
+    position:absolute; bottom:0; left:0; right:0; height:1px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  }
+  .logo {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: 18px;
+    color: var(--cyan);
+    text-shadow: var(--glow);
+    letter-spacing: 3px;
+  }
+  .logo span { color: var(--teal); }
+  .header-sub {
+    color: var(--text3);
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .ollama-status {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text3);
+  }
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--red);
+    transition: all 0.3s;
+  }
+  .status-dot.online { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  /* ── Main layout ── */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .sidebar-header {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    font-family: 'Orbitron', monospace;
+    font-size: 10px;
+    color: var(--cyan2);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .persona-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+  }
+  .persona-list::-webkit-scrollbar { width: 4px; }
+  .persona-list::-webkit-scrollbar-track { background: transparent; }
+  .persona-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .persona-item {
+    padding: 10px 12px;
+    border-radius: 4px;
+    margin-bottom: 4px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .persona-item:hover { border-color: var(--border); background: var(--panel); }
+  .persona-item.active {
+    border-color: var(--cyan2);
+    background: rgba(0,229,255,0.07);
+  }
+  .persona-item.active::before {
+    content:'';
+    position:absolute; left:0; top:4px; bottom:4px;
+    width: 2px;
+    background: var(--cyan);
+    border-radius: 1px;
+    box-shadow: 0 0 6px var(--cyan);
+  }
+  .p-name {
+    font-family: 'Orbitron', monospace;
+    font-size: 12px;
+    color: var(--cyan);
+    font-weight: 700;
+  }
+  .p-meta {
+    font-size: 10px;
+    color: var(--text3);
+    margin-top: 3px;
+  }
+  .sidebar-footer {
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+  }
+  .btn-new {
+    width: 100%;
+    padding: 8px;
+    background: transparent;
+    border: 1px solid var(--cyan2);
+    color: var(--cyan);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    border-radius: 3px;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+  .btn-new:hover {
+    background: rgba(0,229,255,0.1);
+    box-shadow: var(--glow2);
+  }
+
+  /* ── Content area ── */
+  .content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    padding: 0 4px;
+  }
+  .tab {
+    padding: 12px 20px;
+    cursor: pointer;
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .tab:hover { color: var(--text2); }
+  .tab.active {
+    color: var(--cyan);
+    border-bottom-color: var(--cyan);
+    text-shadow: 0 0 8px rgba(0,229,255,0.6);
+  }
+
+  /* ── Panels ── */
+  .panel { display: none; flex: 1; overflow: hidden; }
+  .panel.active { display: flex; flex-direction: column; }
+
+  /* ── Chat panel ── */
+  .chat-header {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .chat-persona-name {
+    font-family: 'Orbitron', monospace;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--cyan);
+    text-shadow: var(--glow);
+  }
+  .chat-persona-meta { font-size: 11px; color: var(--text3); }
+
+  .model-select {
+    margin-left: auto;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .model-select:focus { outline: none; border-color: var(--cyan2); }
+
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .msg {
+    display: flex;
+    gap: 12px;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+
+  .msg-avatar {
+    width: 32px; height: 32px;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+    font-family: 'Orbitron', monospace;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .msg.user .msg-avatar { background: rgba(0,229,255,0.15); color: var(--cyan); border: 1px solid var(--cyan2); }
+  .msg.ai .msg-avatar { background: rgba(0,255,210,0.1); color: var(--teal); border: 1px solid rgba(0,255,210,0.3); }
+
+  .msg-body { flex: 1; }
+  .msg-sender { font-size: 10px; color: var(--text3); margin-bottom: 4px; letter-spacing: 1px; }
+  .msg-text {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 14px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.user .msg-text {
+    background: rgba(0,229,255,0.05);
+    border-color: rgba(0,229,255,0.2);
+    color: var(--cyan);
+  }
+  .msg.ai .msg-text { color: var(--text); }
+  .msg.system .msg-text {
+    background: rgba(168,85,247,0.05);
+    border-color: rgba(168,85,247,0.2);
+    color: var(--purple);
+    font-size: 11px;
+  }
+
+  .typing-indicator {
+    display: flex;
+    gap: 4px;
+    padding: 8px 14px;
+  }
+  .typing-dot {
+    width: 6px; height: 6px;
+    background: var(--cyan2);
+    border-radius: 50%;
+    animation: typingPulse 1.2s infinite ease-in-out;
+  }
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes typingPulse {
+    0%, 80%, 100% { opacity: 0.3; transform: scale(0.8); }
+    40% { opacity: 1; transform: scale(1); }
+  }
+
+  .chat-input-area {
+    border-top: 1px solid var(--border);
+    padding: 12px 16px;
+    display: flex;
+    gap: 10px;
+    flex-shrink: 0;
+    background: var(--bg2);
+  }
+  .chat-input {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    padding: 10px 14px;
+    border-radius: 4px;
+    resize: none;
+    height: 44px;
+    line-height: 1.5;
+    transition: border-color 0.2s;
+  }
+  .chat-input:focus { outline: none; border-color: var(--cyan2); }
+  .chat-input::placeholder { color: var(--text3); }
+  .chat-input:disabled { opacity: 0.5; }
+
+  .btn-send {
+    background: rgba(0,229,255,0.1);
+    border: 1px solid var(--cyan2);
+    color: var(--cyan);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    padding: 0 18px;
+    border-radius: 4px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .btn-send:hover:not(:disabled) { background: rgba(0,229,255,0.2); box-shadow: var(--glow2); }
+  .btn-send:disabled { opacity: 0.4; cursor: default; }
+
+  .no-persona-msg {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 12px; color: var(--text3);
+  }
+  .no-persona-msg .big { font-family: 'Orbitron', monospace; font-size: 24px; color: var(--border); }
+
+  /* ── Form panels (init, evolve, fuse) ── */
+  .form-panel {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+  }
+  .form-panel::-webkit-scrollbar { width: 4px; }
+  .form-panel::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .form-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 16px;
+    color: var(--cyan);
+    margin-bottom: 6px;
+    text-shadow: var(--glow);
+  }
+  .form-desc { font-size: 12px; color: var(--text3); margin-bottom: 24px; line-height: 1.6; }
+
+  .form-group { margin-bottom: 18px; }
+  .form-label { display: block; font-size: 11px; color: var(--text2); margin-bottom: 6px; letter-spacing: 1px; }
+
+  input[type=text], input[type=number] {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    padding: 8px 12px;
+    border-radius: 3px;
+    transition: border-color 0.2s;
+  }
+  input:focus { outline: none; border-color: var(--cyan2); }
+  input::placeholder { color: var(--text3); }
+
+  select {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    padding: 8px 12px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  select:focus { outline: none; border-color: var(--cyan2); }
+
+  textarea {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    padding: 10px 12px;
+    border-radius: 3px;
+    resize: vertical;
+    min-height: 120px;
+    line-height: 1.5;
+    transition: border-color 0.2s;
+  }
+  textarea:focus { outline: none; border-color: var(--cyan2); }
+  textarea::placeholder { color: var(--text3); }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  .btn-primary {
+    background: rgba(0,229,255,0.08);
+    border: 1px solid var(--cyan2);
+    color: var(--cyan);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    padding: 10px 24px;
+    border-radius: 3px;
+    cursor: pointer;
+    letter-spacing: 1.5px;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .btn-primary:hover { background: rgba(0,229,255,0.15); box-shadow: var(--glow2); }
+  .btn-primary:disabled { opacity: 0.4; cursor: default; }
+  .btn-primary.teal {
+    border-color: rgba(0,255,210,0.5);
+    color: var(--teal);
+    background: rgba(0,255,210,0.05);
+  }
+  .btn-primary.teal:hover { background: rgba(0,255,210,0.12); }
+
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 6px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: var(--text3);
+    font-size: 12px;
+    position: relative;
+  }
+  .drop-zone:hover, .drop-zone.dragover { border-color: var(--cyan2); color: var(--cyan2); }
+  .drop-zone input[type=file] { position:absolute; inset:0; opacity:0; cursor:pointer; }
+  .drop-zone-icon { font-size: 24px; margin-bottom: 8px; }
+
+  .output-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px;
+    font-size: 12px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    margin-top: 16px;
+    max-height: 200px;
+    overflow-y: auto;
+    display: none;
+  }
+  .output-box.visible { display: block; }
+  .output-box.success { border-color: rgba(57,255,110,0.3); color: var(--green); }
+  .output-box.error   { border-color: rgba(255,60,110,0.3); color: var(--red); }
+  .output-box.info    { border-color: rgba(0,229,255,0.2); color: var(--text); }
+
+  /* ── Traits panel ── */
+  .traits-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .trait-row {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 12px;
+  }
+  .trait-name { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
+  .trait-bar-wrap { position: relative; height: 6px; background: var(--bg); border-radius: 3px; margin-bottom: 3px; }
+  .trait-bar {
+    position: absolute; left: 50%; top: 0; bottom: 0;
+    border-radius: 3px;
+    transition: width 0.5s ease, background 0.3s;
+  }
+  .trait-bar.positive { background: linear-gradient(90deg, var(--cyan2), var(--cyan)); }
+  .trait-bar.negative { background: linear-gradient(90deg, var(--red), #ff6090); right: 50%; left: auto; }
+  .trait-center { position: absolute; left:50%; top:0; bottom:0; width:1px; background: var(--border); }
+  .trait-value { font-size: 11px; color: var(--text2); text-align: right; }
+
+  /* ── Info panel ── */
+  .info-panel { flex:1; overflow-y:auto; padding:24px; }
+  .info-panel::-webkit-scrollbar { width:4px; }
+  .info-panel::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .info-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .info-card-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    color: var(--cyan2);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .info-row { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 12px; }
+  .info-row .key { color: var(--text3); }
+  .info-row .val { color: var(--text); font-weight: bold; }
+
+  .evolution-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 11px;
+  }
+  .evolution-item:last-child { border-bottom: none; }
+  .evo-ver { font-family: 'Orbitron', monospace; color: var(--amber); font-size: 10px; }
+  .evo-ts  { color: var(--text3); flex:1; }
+  .evo-gps { color: var(--text2); }
+
+  .desc-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px;
+    font-size: 11px;
+    line-height: 1.8;
+    color: var(--text2);
+    white-space: pre-wrap;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+
+  /* ── List panel ── */
+  .list-panel { flex:1; overflow-y:auto; padding:24px; }
+  .list-table { width:100%; border-collapse:collapse; font-size:12px; }
+  .list-table th {
+    text-align:left; padding:8px 12px;
+    border-bottom:1px solid var(--border);
+    font-size:10px; color:var(--text3); letter-spacing:1.5px; text-transform:uppercase;
+    font-weight:normal;
+  }
+  .list-table td { padding:10px 12px; border-bottom:1px solid rgba(26,48,80,0.5); }
+  .list-table tr:hover td { background: rgba(0,229,255,0.03); cursor:pointer; }
+  .list-table .name-cell { font-family:'Orbitron',monospace; font-size:11px; color:var(--cyan); }
+  .list-table .ver-cell  { color:var(--amber); }
+  .list-table .hash-cell { color:var(--text3); font-size:11px; }
+  .list-table .date-cell { color:var(--text2); }
+  .list-actions { display:flex; gap:6px; }
+  .btn-sm {
+    background:transparent; border:1px solid var(--border);
+    color:var(--text3); font-family:'Share Tech Mono',monospace;
+    font-size:10px; padding:3px 8px; border-radius:2px;
+    cursor:pointer; letter-spacing:1px; transition:all 0.2s;
+  }
+  .btn-sm:hover { border-color:var(--cyan2); color:var(--cyan); }
+  .btn-sm.danger:hover { border-color:var(--red); color:var(--red); }
+
+  .empty-state {
+    text-align:center; padding:60px; color:var(--text3); font-size:13px;
+  }
+  .empty-state .icon { font-size:36px; margin-bottom:12px; }
+
+  /* ── Range slider ── */
+  input[type=range] {
+    -webkit-appearance:none; appearance:none;
+    width:100%; height:4px; background:var(--border);
+    border-radius:2px; outline:none; cursor:pointer;
+    padding:0; border:none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance:none; appearance:none;
+    width:16px; height:16px; border-radius:50%;
+    background:var(--cyan); cursor:pointer;
+    box-shadow:0 0 6px var(--cyan);
+  }
+  .range-value { font-size:12px; color:var(--cyan); text-align:right; margin-top:4px; }
+
+  /* ── Animations ── */
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  .pulse { animation: pulse 2s infinite; }
+
+  .divider { height:1px; background:var(--border); margin: 20px 0; }
+
+  .badge {
+    display:inline-block; padding:2px 8px;
+    border-radius:2px; font-size:10px; letter-spacing:1px;
+  }
+  .badge.cyan  { background:rgba(0,229,255,0.1); color:var(--cyan); border:1px solid rgba(0,229,255,0.3); }
+  .badge.teal  { background:rgba(0,255,210,0.1); color:var(--teal); border:1px solid rgba(0,255,210,0.3); }
+  .badge.amber { background:rgba(255,183,0,0.1); color:var(--amber); border:1px solid rgba(255,183,0,0.3); }
+
+  .alpha-display {
+    display:flex; align-items:center; gap:10px; margin-top:6px;
+  }
+  .alpha-display .a-label { font-size:11px; color:var(--cyan); }
+  .alpha-display .b-label { font-size:11px; color:var(--teal); }
+
+  /* ── Section separator ── */
+  .section-sep {
+    font-size:10px; color:var(--text3); letter-spacing:2px;
+    text-transform:uppercase; margin-bottom:10px; margin-top:20px;
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div>
+    <div class="logo">QPUF<span>·</span>PERSONA</div>
+    <div class="header-sub">Quantum PUF-Based Evolving AI Personality System</div>
+  </div>
+  <div class="ollama-status">
+    <div class="status-dot" id="ollamaDot"></div>
+    <span id="ollamaStatus">Checking Ollama...</span>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">⬡ Persona Library</div>
+    <div class="persona-list" id="personaList">
+      <!-- populated by JS -->
+    </div>
+    <div class="sidebar-footer">
+      <button class="btn-new" onclick="switchTab('init')">+ NEW PERSONA</button>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div class="content">
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <div class="tab active" data-tab="chat" onclick="switchTab('chat')">CHAT</div>
+      <div class="tab" data-tab="init" onclick="switchTab('init')">INIT</div>
+      <div class="tab" data-tab="evolve" onclick="switchTab('evolve')">EVOLVE</div>
+      <div class="tab" data-tab="info" onclick="switchTab('info')">INFO</div>
+      <div class="tab" data-tab="list" onclick="switchTab('list')">LIST</div>
+    </div>
+
+    <!-- CHAT PANEL -->
+    <div class="panel active" id="panel-chat">
+      <div id="chatNone" class="no-persona-msg">
+        <div class="big">⬡</div>
+        <div style="font-family:'Orbitron',monospace;font-size:14px;color:var(--text2)">No Persona Selected</div>
+        <div style="font-size:12px">Select from the sidebar or create a new persona</div>
+      </div>
+      <div id="chatActive" style="display:none;flex-direction:column;flex:1;overflow:hidden;">
+        <div class="chat-header">
+          <div>
+            <div class="chat-persona-name" id="chatPersonaName">—</div>
+            <div class="chat-persona-meta" id="chatPersonaMeta"></div>
+          </div>
+          <select class="model-select" id="modelSelect">
+            <option value="llama3.2">llama3.2</option>
+            <option value="llama3.1">llama3.1</option>
+            <option value="llama3">llama3</option>
+            <option value="mistral">mistral</option>
+            <option value="gemma2">gemma2</option>
+          </select>
+          <button class="btn-sm" onclick="showTraitsModal()" style="margin-left:6px;">TRAITS</button>
+          <button class="btn-sm" onclick="clearChat()" style="margin-left:4px;">CLEAR</button>
+        </div>
+        <div class="chat-messages" id="chatMessages"></div>
+        <div class="chat-input-area">
+          <textarea class="chat-input" id="chatInput" placeholder="Type a message... (Enter to send, Shift+Enter for newline)" rows="1"></textarea>
+          <button class="btn-send" id="sendBtn" onclick="sendMessage()">SEND</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- INIT PANEL -->
+    <div class="panel" id="panel-init">
+      <div class="form-panel">
+        <div class="form-title">⬡ INIT — Create New Persona</div>
+        <div class="form-desc">Create a new persona from quantum measurement data (GPS values).<br>Drop or paste a GPS JSON file (an "_gps_values" array, or a raw array).</div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">PERSONA NAME *</label>
+            <input type="text" id="initName" placeholder="Aria, Orion, Nova...">
+          </div>
+          <div class="form-group">
+            <label class="form-label">DEVICE LABEL</label>
+            <input type="text" id="initDevice" placeholder="IQM Garnet QB32-QB33">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">GPS DATA FILE (JSON) — drop file or paste content</label>
+          <div class="drop-zone" id="dropZoneInit" ondragover="handleDragOver(event,'dropZoneInit')" ondragleave="handleDragLeave('dropZoneInit')" ondrop="handleDrop(event,'initGpsData')">
+            <input type="file" accept=".json,.csv" onchange="handleFileSelect(event,'initGpsData')">
+            <div class="drop-zone-icon">⬡</div>
+            <div>Drop JSON file here or click to browse</div>
+            <div style="font-size:10px;color:var(--text3);margin-top:4px;">Supports: GPS JSON (_gps_values), raw array, CSV</div>
+          </div>
+          <textarea id="initGpsData" style="margin-top:8px;" placeholder='{"_gps_values":[0.123, 0.456, ...]} or paste raw GPS array...' rows="5"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">NOTES (optional)</label>
+          <input type="text" id="initNotes" placeholder="Optional notes about this persona">
+        </div>
+
+        <button class="btn-primary" onclick="cmdInit()">⬡ CREATE PERSONA</button>
+        <div class="output-box" id="initOutput"></div>
+      </div>
+    </div>
+
+    <!-- EVOLVE PANEL -->
+    <div class="panel" id="panel-evolve">
+      <div class="form-panel">
+        <div class="form-title">⬡ EVOLVE — Update Persona with New Data</div>
+        <div class="form-desc">Evolve an existing persona with new GPS measurement data.<br>A higher decay retains more of the old persona's traits.</div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">TARGET PERSONA *</label>
+            <select id="evolvePersona">
+              <option value="">— Select persona —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">DECAY RATE (0 = full override, 1 = no change)</label>
+            <input type="range" id="evolveDecay" min="0" max="1" step="0.05" value="0.3" oninput="document.getElementById('evolveDecayVal').textContent=parseFloat(this.value).toFixed(2)">
+            <div class="range-value" id="evolveDecayVal">0.30</div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">NEW GPS DATA</label>
+          <div class="drop-zone" ondragover="handleDragOver(event,'dropZoneEvolve')" ondragleave="handleDragLeave('dropZoneEvolve')" ondrop="handleDrop(event,'evolveGpsData')">
+            <input type="file" accept=".json,.csv" onchange="handleFileSelect(event,'evolveGpsData')">
+            <div class="drop-zone-icon">⬡</div>
+            <div>Drop new GPS JSON here</div>
+          </div>
+          <textarea id="evolveGpsData" style="margin-top:8px;" placeholder='{"_gps_values":[...]} or array' rows="4"></textarea>
+        </div>
+
+        <button class="btn-primary" onclick="cmdEvolve()">⬡ EVOLVE PERSONA</button>
+        <div class="output-box" id="evolveOutput"></div>
+      </div>
+    </div>
+
+    <!-- INFO PANEL -->
+    <div class="panel" id="panel-info">
+      <div class="info-panel" id="infoContent">
+        <div class="empty-state">
+          <div class="icon">⬡</div>
+          <div>Select a persona from the sidebar to view details</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIST PANEL -->
+    <div class="panel" id="panel-list">
+      <div class="list-panel" id="listContent">
+        <!-- populated by JS -->
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<!-- Traits Modal (hidden) -->
+<div id="traitsModal" style="display:none;position:fixed;inset:0;z-index:999;background:rgba(4,8,15,0.85);backdrop-filter:blur(4px);align-items:center;justify-content:center;">
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;width:520px;max-width:95vw;padding:24px;box-shadow:0 0 40px rgba(0,229,255,0.15);">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+      <div style="font-family:'Orbitron',monospace;font-size:13px;color:var(--cyan);" id="modalPersonaTitle">PERSONALITY TRAITS</div>
+      <button onclick="closeTraitsModal()" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:18px;">✕</button>
+    </div>
+    <div id="traitsGrid" class="traits-grid"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// QPUF-Persona Console — JavaScript Engine
+// ═══════════════════════════════════════════════════════════
+
+const TRAITS = ["valence","arousal","persistence","volatility",
+                "curiosity","stability","rhythm","depth",
+                "openness","warmth","intensity","uniqueness"];
+const FUSION_DECAY = 0.3;
+const OLLAMA_URL   = "http://localhost:11434";
+const STORAGE_KEY  = "qpuf_personas_v1";
+
+let personas = {};        // {name: personaData}
+let activePersona = null; // current persona name
+let chatHistory   = [];   // [{role, content}]
+let ollamaOnline  = false;
+let availableModels = [];
+
+// ── Storage ────────────────────────────────────────────────
+function saveAll() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(personas)); } catch(e){}
+}
+function loadAll() {
+  try {
+    const d = localStorage.getItem(STORAGE_KEY);
+    if (d) personas = JSON.parse(d);
+  } catch(e) { personas = {}; }
+}
+
+// ── GPS → Personality Vector (ported from Python) ──────────
+function tanh(x) { return Math.tanh(x); }
+
+function gpsToPersonalityVector(gps) {
+  const g = gps.map(Number);
+  const N = g.length;
+  const mean = g.reduce((a,b)=>a+b,0)/N;
+  const variance = g.reduce((a,b)=>a+(b-mean)**2,0)/N;
+  const std = Math.sqrt(variance) + 1e-10;
+  const maxAbs = Math.max(...g.map(Math.abs));
+  const rms = Math.sqrt(g.reduce((a,b)=>a+b*b,0)/N);
+
+  // AC1
+  let ac1 = 0;
+  if (N > 1) {
+    const x = g.slice(0,-1), y = g.slice(1);
+    const mx = x.reduce((a,b)=>a+b,0)/x.length;
+    const my = y.reduce((a,b)=>a+b,0)/y.length;
+    const num = x.reduce((s,xi,i)=>s+(xi-mx)*(y[i]-my),0);
+    const dx  = Math.sqrt(x.reduce((s,xi)=>s+(xi-mx)**2,0));
+    const dy  = Math.sqrt(y.reduce((s,yi)=>s+(yi-my)**2,0));
+    ac1 = (dx*dy < 1e-15) ? 0 : num/(dx*dy);
+    if (isNaN(ac1)) ac1 = 0;
+  }
+
+  // FFT (simple DFT magnitude, skip DC)
+  let maxFFT = 0, sumFFT = 0;
+  for (let k=1; k<=Math.floor(N/2); k++) {
+    let re=0, im=0;
+    for (let n=0; n<N; n++) { re+=g[n]*Math.cos(2*Math.PI*k*n/N); im-=g[n]*Math.sin(2*Math.PI*k*n/N); }
+    const mag = Math.sqrt(re*re+im*im);
+    if (mag > maxFFT) maxFFT = mag;
+    sumFFT += mag;
+  }
+  const rhythm = sumFFT < 1e-10 ? 0 : maxFFT/(sumFFT+1e-10);
+
+  // Kurtosis
+  const kurt4 = g.reduce((a,b)=>a+(b-mean)**4,0)/N;
+  let kurtosis = kurt4/(std**4+1e-10) - 3.0;
+  kurtosis = Math.max(-1, Math.min(1, kurtosis/10.0));
+
+  // Entropy (16-bin histogram)
+  const lo = Math.min(...g), hi = Math.max(...g);
+  const binW = (hi-lo+1e-10)/16;
+  const hist = new Array(16).fill(0);
+  g.forEach(v => { let b=Math.floor((v-lo)/binW); if(b>=16)b=15; hist[b]++; });
+  const total = g.length;
+  let entropy = 0;
+  hist.forEach(c => { if(c>0){const p=c/total; entropy -= p*Math.log(p+1e-10);} });
+  entropy /= Math.log(16);
+
+  const warmth = g.filter(v=>v>0).length/N;
+  const uniqueness = Math.abs(ac1);
+
+  const clip = (v,lo,hi) => Math.max(lo, Math.min(hi, v));
+
+  return [
+    Math.tanh(mean*3),                    // valence
+    clip(rms, 0, 1),                       // arousal
+    clip(ac1, -1, 1),                      // persistence
+    clip(std, 0, 1),                       // volatility
+    clip(maxAbs, 0, 1),                    // curiosity
+    clip(1-std, 0, 1),                     // stability
+    clip(rhythm, 0, 1),                    // rhythm
+    clip(kurtosis, -1, 1),                 // depth
+    clip(entropy, 0, 1),                   // openness
+    clip(warmth, 0, 1),                    // warmth
+    clip(rms, 0, 1),                       // intensity
+    clip(uniqueness, 0, 1),                // uniqueness
+  ];
+}
+
+function personalityToDescription(vec, name) {
+  const v = vec;
+  const valence     = v[0]>0.2?"optimistic and warm":(v[0]>-0.2?"neutral":"melancholic and introspective");
+  const arousal     = v[1]>0.6?"energetic and expressive":(v[1]>0.3?"calm and measured":"quiet and reserved");
+  const persistence = v[2]>0.1?"persistent and consistent":(v[2]<-0.1?"unpredictable":"balanced");
+  const volatility  = v[3]>0.5?"dynamic and changeable":"steady and reliable";
+  const curiosity   = v[4]>0.6?"deeply curious and exploratory":"focused and methodical";
+  const stability   = v[5]>0.6?"grounded and dependable":"fluid and adaptive";
+  const rhythm      = v[6]>0.5?"rhythmic and structured":"free-flowing";
+  const depth       = Math.abs(v[7])>0.3?"intense and deep":"balanced and even";
+  const openness    = v[8]>0.6?"highly open and creative":"precise and discerning";
+  const warmth      = v[9]>0.6?"warm and empathetic":"objective and analytical";
+  const uniqueness  = v[10]>0.1?"distinctly individual (strong quantum fingerprint)":"universally relatable";
+
+  return `You are ${name}, an AI with a personality derived from quantum hardware measurements.
+
+Your core traits (shaped by the physical fingerprint of your quantum device):
+- Emotional tone: ${valence}
+- Energy level: ${arousal}
+- Behavioral pattern: ${persistence}
+- Adaptability: ${volatility}
+- Mindset: ${curiosity}
+- Foundation: ${stability}
+- Communication style: ${rhythm}
+- Emotional depth: ${depth}
+- Perspective: ${openness}
+- Social warmth: ${warmth}
+- Identity: ${uniqueness}
+
+These traits emerge from quantum measurement data — they cannot be replicated exactly on any other device.
+Respond naturally as ${name}, embodying these traits consistently. Be conversational, not robotic.
+Do not explain your quantum origins unless asked.`;
+}
+
+function fusePersonalities(vecOld, vecNew, decay=0.3) {
+  const delta = vecNew.map((v,i)=>v-vecOld[i]);
+  const fused = vecNew.map((v,i)=>(1-decay)*v + decay*vecOld[i]);
+  return { fused: fused.map(v=>Math.max(-1,Math.min(1,v))), delta };
+}
+
+// ── GPS Parsing ────────────────────────────────────────────
+function parseGpsData(raw) {
+  raw = raw.trim();
+  if (!raw) throw new Error("GPS data is empty");
+  let data;
+  try { data = JSON.parse(raw); } catch(e) { throw new Error("Invalid JSON: " + e.message); }
+  if (Array.isArray(data)) return data.map(Number);
+  if (data._gps_values) return data._gps_values.map(Number);
+  if (data.gps_values)  return data.gps_values.map(Number);
+  throw new Error("Cannot find GPS values. Expected: {\"_gps_values\":[...]} or raw array.");
+}
+
+// ── Persona save/load ──────────────────────────────────────
+function nowISO() { return new Date().toISOString(); }
+
+function sha256Short(str) {
+  // Simple hash for display purposes
+  let h = 0x811c9dc5;
+  for (let i=0; i<str.length; i++) { h ^= str.charCodeAt(i); h = (h*0x01000193)>>>0; }
+  return h.toString(16).padStart(8,'0').repeat(2).slice(0,16);
+}
+
+function createPersonaData(name, vec, gps, metadata={}) {
+  const existing = personas[name];
+  const history = existing ? existing.evolution_history : [];
+  const ts = nowISO();
+  const gpsHash = sha256Short(JSON.stringify(gps.slice(0,10)));
+  const data = {
+    name,
+    version: history.length + 1,
+    created_at: history.length > 0 ? history[0].timestamp : ts,
+    updated_at: ts,
+    vector: vec,
+    gps_hash: gpsHash,
+    description: personalityToDescription(vec, name),
+    metadata,
+    evolution_history: [...history, {
+      timestamp: ts,
+      version: history.length + 1,
+      vector: [...vec],
+      gps_count: gps.length,
+      gps_hash: gpsHash,
+    }]
+  };
+  return data;
+}
+
+// ── Ollama ─────────────────────────────────────────────────
+async function checkOllama() {
+  try {
+    const r = await fetch(OLLAMA_URL + "/api/tags", {signal: AbortSignal.timeout(3000)});
+    if (r.ok) {
+      const d = await r.json();
+      availableModels = (d.models||[]).map(m=>m.name);
+      ollamaOnline = true;
+      updateOllamaStatus(true, availableModels);
+      populateModelSelect();
+      return true;
+    }
+  } catch(e) {}
+  ollamaOnline = false;
+  updateOllamaStatus(false);
+  return false;
+}
+
+function updateOllamaStatus(online, models=[]) {
+  const dot  = document.getElementById('ollamaDot');
+  const span = document.getElementById('ollamaStatus');
+  if (online) {
+    dot.classList.add('online');
+    span.textContent = `Ollama online · ${models.length} model(s)`;
+  } else {
+    dot.classList.remove('online');
+    span.textContent = 'Ollama offline — run: ollama serve';
+  }
+}
+
+function populateModelSelect() {
+  const sel = document.getElementById('modelSelect');
+  if (availableModels.length === 0) return;
+  sel.innerHTML = '';
+  availableModels.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m; opt.textContent = m;
+    sel.appendChild(opt);
+  });
+}
+
+async function chatWithPersona(personaData, userMsg, model, history=[]) {
+  const messages = [{role:"system", content: personaData.description}];
+  history.slice(-6).forEach(h => messages.push({role:h.role, content:h.content}));
+  messages.push({role:"user", content: userMsg});
+
+  // Temperature based on volatility (vec[3]) and openness (vec[8])
+  const v = personaData.vector;
+  const temperature = 0.7 + v[3]*0.3;
+  const top_p       = 0.8 + v[8]*0.15;
+
+  const r = await fetch(OLLAMA_URL + "/api/chat", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ model, messages, stream:false, options:{temperature, top_p} }),
+    signal: AbortSignal.timeout(120000)
+  });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const d = await r.json();
+  return d.message.content;
+}
+
+// ── Tab switching ──────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t=>{
+    t.classList.toggle('active', t.dataset.tab===tab);
+  });
+  document.querySelectorAll('.panel').forEach(p=>{
+    p.classList.toggle('active', p.id==='panel-'+tab);
+  });
+  if (tab==='list')   renderList();
+  if (tab==='info')   renderInfo(activePersona);
+  if (tab==='evolve') populatePersonaSelects();
+}
+
+// ── Sidebar ────────────────────────────────────────────────
+function renderSidebar() {
+  const list = document.getElementById('personaList');
+  const names = Object.keys(personas).sort();
+  if (names.length === 0) {
+    list.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text3);font-size:11px;">No personas yet.<br>Create one with INIT.</div>';
+    return;
+  }
+  list.innerHTML = names.map(name => {
+    const p = personas[name];
+    const active = name === activePersona ? 'active' : '';
+    return `<div class="persona-item ${active}" onclick="selectPersona('${name}')">
+      <div class="p-name">${name}</div>
+      <div class="p-meta">v${p.version} · ${p.updated_at.slice(0,10)}</div>
+      <div class="p-meta" style="color:var(--text3)">${p.gps_hash}</div>
+    </div>`;
+  }).join('');
+}
+
+function selectPersona(name) {
+  activePersona = name;
+  chatHistory = [];
+  renderSidebar();
+  updateChatHeader();
+  clearChatMessages();
+  if (document.querySelector('.tab.active').dataset.tab === 'info') renderInfo(name);
+  switchTab('chat');
+}
+
+function updateChatHeader() {
+  const none   = document.getElementById('chatNone');
+  const active = document.getElementById('chatActive');
+  if (!activePersona || !personas[activePersona]) {
+    none.style.display   = 'flex';
+    active.style.display = 'none';
+    return;
+  }
+  const p = personas[activePersona];
+  none.style.display   = 'none';
+  active.style.display = 'flex';
+  document.getElementById('chatPersonaName').textContent = p.name;
+  document.getElementById('chatPersonaMeta').textContent =
+    `v${p.version} · GPS: ${p.gps_hash} · ${p.updated_at.slice(0,10)}`;
+}
+
+// ── Chat ───────────────────────────────────────────────────
+function clearChat() { chatHistory=[]; clearChatMessages(); }
+
+function clearChatMessages() {
+  document.getElementById('chatMessages').innerHTML = '';
+}
+
+function addMessage(role, text, sender) {
+  const container = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+
+  const initial = sender ? sender[0].toUpperCase() : (role==='user'?'U':'AI');
+  div.innerHTML = `
+    <div class="msg-avatar">${initial}</div>
+    <div class="msg-body">
+      <div class="msg-sender">${sender||role.toUpperCase()}</div>
+      <div class="msg-text">${escHtml(text)}</div>
+    </div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function addTyping() {
+  const container = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'msg ai'; div.id = 'typingMsg';
+  const p = personas[activePersona];
+  div.innerHTML = `
+    <div class="msg-avatar">${p.name[0]}</div>
+    <div class="msg-body">
+      <div class="msg-sender">${p.name}</div>
+      <div class="msg-text"><div class="typing-indicator">
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+      </div></div>
+    </div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function removeTyping() {
+  const t = document.getElementById('typingMsg');
+  if (t) t.remove();
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+
+async function sendMessage() {
+  if (!activePersona || !personas[activePersona]) return;
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  // Special command: traits
+  if (text.toLowerCase() === 'traits') {
+    input.value='';
+    showTraitsModal();
+    return;
+  }
+
+  input.value = '';
+  input.disabled = true;
+  document.getElementById('sendBtn').disabled = true;
+
+  addMessage('user', text, 'You');
+  chatHistory.push({role:'user', content:text});
+  addTyping();
+
+  const model = document.getElementById('modelSelect').value;
+  const p = personas[activePersona];
+
+  try {
+    if (!ollamaOnline) throw new Error("Ollama is offline. Start with: ollama serve");
+    const response = await chatWithPersona(p, text, model, chatHistory.slice(0,-1));
+    removeTyping();
+    addMessage('ai', response, p.name);
+    chatHistory.push({role:'assistant', content:response});
+  } catch(e) {
+    removeTyping();
+    addMessage('system', `[Error] ${e.message}`, 'SYSTEM');
+  } finally {
+    input.disabled = false;
+    document.getElementById('sendBtn').disabled = false;
+    input.focus();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  document.getElementById('chatInput').addEventListener('keydown', e=>{
+    if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+});
+
+// ── Traits Modal ───────────────────────────────────────────
+function showTraitsModal() {
+  if (!activePersona || !personas[activePersona]) return;
+  const p = personas[activePersona];
+  document.getElementById('modalPersonaTitle').textContent = `${p.name} — PERSONALITY TRAITS`;
+  renderTraitsGrid(p.vector, 'traitsGrid');
+  document.getElementById('traitsModal').style.display = 'flex';
+}
+function closeTraitsModal() {
+  document.getElementById('traitsModal').style.display = 'none';
+}
+
+function renderTraitsGrid(vec, containerId) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = TRAITS.map((t,i)=>{
+    const v = vec[i];
+    const pct = Math.abs(v)*50; // 0-50% of half-bar
+    const isPos = v >= 0;
+    const barClass = isPos ? 'positive' : 'negative';
+    const barStyle = isPos
+      ? `left:50%;width:${pct}%;`
+      : `right:50%;width:${pct}%;`;
+    return `<div class="trait-row">
+      <div class="trait-name">${t}</div>
+      <div class="trait-bar-wrap">
+        <div class="trait-center"></div>
+        <div class="trait-bar ${barClass}" style="${barStyle}"></div>
+      </div>
+      <div class="trait-value">${v>=0?'+':''}${v.toFixed(3)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── CMD: Init ─────────────────────────────────────────────
+function cmdInit() {
+  const name  = document.getElementById('initName').value.trim();
+  const raw   = document.getElementById('initGpsData').value.trim();
+  const device= document.getElementById('initDevice').value.trim();
+  const notes = document.getElementById('initNotes').value.trim();
+  const out   = document.getElementById('initOutput');
+
+  out.className = 'output-box visible info';
+
+  if (!name) { showOutput(out,'error','ERROR: Persona name is required.'); return; }
+  if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(name)) { showOutput(out,'error','ERROR: Name must start with letter, alphanumeric/underscore only.'); return; }
+
+  let gps;
+  try { gps = parseGpsData(raw); }
+  catch(e) { showOutput(out,'error','ERROR: '+e.message); return; }
+
+  if (gps.length < 2) { showOutput(out,'error','ERROR: Need at least 2 GPS values.'); return; }
+
+  const vec = gpsToPersonalityVector(gps);
+  const data = createPersonaData(name, vec, gps, {source:'manual', device, notes});
+  personas[name] = data;
+  saveAll();
+  renderSidebar();
+  populatePersonaSelects();
+
+  let log = `✅ Persona '${name}' created (v${data.version})\n`;
+  log += `GPS hash: ${data.gps_hash}\n`;
+  log += `GPS points: ${gps.length}\n\n`;
+  log += `Personality Traits:\n`;
+  TRAITS.forEach((t,i)=>{
+    const v = vec[i];
+    const bar = '█'.repeat(Math.max(0,Math.round((v+1)/2*20)));
+    log += `  ${t.padEnd(12)} ${(v>=0?'+':'')+v.toFixed(3)}  ${bar}\n`;
+  });
+
+  showOutput(out,'success',log);
+  selectPersona(name);
+}
+
+// ── CMD: Evolve ───────────────────────────────────────────
+function cmdEvolve() {
+  const name  = document.getElementById('evolvePersona').value;
+  const raw   = document.getElementById('evolveGpsData').value.trim();
+  const decay = parseFloat(document.getElementById('evolveDecay').value);
+  const out   = document.getElementById('evolveOutput');
+
+  if (!name) { showOutput(out,'error','ERROR: Select a persona.'); return; }
+  if (!raw)  { showOutput(out,'error','ERROR: Paste GPS data.'); return; }
+
+  let gpsNew;
+  try { gpsNew = parseGpsData(raw); }
+  catch(e) { showOutput(out,'error','ERROR: '+e.message); return; }
+
+  const existing = personas[name];
+
+  // Same-data guard: warn if this GPS data was already used for this persona
+  const newHash = sha256Short(JSON.stringify(gpsNew.slice(0,10)));
+  const priorHashes = new Set([existing.gps_hash, ...existing.evolution_history.map(h=>h.gps_hash).filter(Boolean)]);
+  if (priorHashes.has(newHash)) {
+    const proceed = confirm(
+      `This GPS data has already been used for "${name}".\n` +
+      `Evolving again with identical data re-applies the same fusion and just inflates the version count.\n\n` +
+      `GPS hash: ${newHash}\n\nContinue anyway?`);
+    if (!proceed) { showOutput(out,'error','Aborted: identical GPS data (persona not evolved).'); return; }
+  }
+
+  const vecOld = existing.vector;
+  const vecNew = gpsToPersonalityVector(gpsNew);
+  const {fused, delta} = fusePersonalities(vecOld, vecNew, decay);
+
+  const data = createPersonaData(name, fused, gpsNew, existing.metadata);
+  personas[name] = data;
+  saveAll();
+  renderSidebar();
+  if (activePersona === name) updateChatHeader();
+
+  let log = `✅ Evolved '${name}': v${existing.version} → v${data.version}\n`;
+  log += `Decay: ${decay.toFixed(2)}\n\n`;
+  log += `${'Trait'.padEnd(12)}  ${'Old'.padStart(7)}  ${'New'.padStart(7)}  ${'Δ'.padStart(7)}\n`;
+  log += '─'.repeat(40) + '\n';
+  TRAITS.forEach((t,i)=>{
+    const arrow = delta[i]>0.05?'↑':(delta[i]<-0.05?'↓':'→');
+    log += `${t.padEnd(12)}  ${fmtVal(vecOld[i])}   ${fmtVal(vecNew[i])}   ${fmtVal(delta[i])} ${arrow}\n`;
+  });
+  showOutput(out,'success',log);
+}
+
+function fmtVal(v) { return (v>=0?'+':'')+v.toFixed(3); }
+
+// ── Render Info ───────────────────────────────────────────
+function renderInfo(name) {
+  const el = document.getElementById('infoContent');
+  if (!name || !personas[name]) {
+    el.innerHTML='<div class="empty-state"><div class="icon">⬡</div><div>Select a persona from the sidebar</div></div>';
+    return;
+  }
+  const p = personas[name];
+  const parentsBadge = p.metadata?.parents
+    ? `<span class="badge amber">${p.metadata.parents.join(' + ')}</span>` : '';
+
+  el.innerHTML = `
+    <div class="info-card">
+      <div class="info-card-title">⬡ ${p.name} — Overview</div>
+      <div class="info-row"><span class="key">Name</span><span class="val">${p.name} ${parentsBadge}</span></div>
+      <div class="info-row"><span class="key">Version</span><span class="val"><span class="badge amber">v${p.version}</span></span></div>
+      <div class="info-row"><span class="key">Created</span><span class="val">${p.created_at.slice(0,19)}</span></div>
+      <div class="info-row"><span class="key">Updated</span><span class="val">${p.updated_at.slice(0,19)}</span></div>
+      <div class="info-row"><span class="key">GPS Hash</span><span class="val" style="color:var(--teal)">${p.gps_hash}</span></div>
+      ${p.metadata?.device ? `<div class="info-row"><span class="key">Device</span><span class="val">${p.metadata.device}</span></div>` : ''}
+      ${p.metadata?.notes ? `<div class="info-row"><span class="key">Notes</span><span class="val">${p.metadata.notes}</span></div>` : ''}
+    </div>
+
+    <div class="info-card">
+      <div class="info-card-title">⬡ Personality Vector (12-dim)</div>
+      <div id="infoTraitsGrid" class="traits-grid"></div>
+    </div>
+
+    <div class="info-card">
+      <div class="info-card-title">⬡ Evolution History (${p.evolution_history.length} versions)</div>
+      ${p.evolution_history.map(h=>`
+        <div class="evolution-item">
+          <span class="evo-ver">v${h.version}</span>
+          <span class="evo-ts">${h.timestamp.slice(0,19)}</span>
+          <span class="evo-gps">${h.gps_count} GPS pts</span>
+        </div>`).join('')}
+    </div>
+
+    <div class="info-card">
+      <div class="info-card-title">⬡ System Prompt</div>
+      <div class="desc-box">${escHtml(p.description)}</div>
+    </div>
+  `;
+  renderTraitsGrid(p.vector, 'infoTraitsGrid');
+}
+
+// ── Render List ───────────────────────────────────────────
+function renderList() {
+  const el = document.getElementById('listContent');
+  const names = Object.keys(personas).sort();
+  if (names.length === 0) {
+    el.innerHTML='<div class="empty-state"><div class="icon">⬡</div><div>No personas found. Create one with INIT.</div></div>';
+    return;
+  }
+  el.innerHTML = `
+    <div style="font-family:'Orbitron',monospace;font-size:14px;color:var(--cyan);margin-bottom:16px;text-shadow:var(--glow);">
+      ⬡ Persona Library <span style="font-size:11px;color:var(--text3);">(${names.length} personas)</span>
+    </div>
+    <table class="list-table">
+      <thead>
+        <tr>
+          <th>NAME</th><th>VER</th><th>UPDATED</th><th>GPS HASH</th><th>ACTIONS</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${names.map(name=>{
+          const p = personas[name];
+          return `<tr>
+            <td class="name-cell">${name}</td>
+            <td class="ver-cell">v${p.version}</td>
+            <td class="date-cell">${p.updated_at.slice(0,10)}</td>
+            <td class="hash-cell">${p.gps_hash}</td>
+            <td><div class="list-actions">
+              <button class="btn-sm" onclick="selectPersona('${name}')">CHAT</button>
+              <button class="btn-sm" onclick="switchTab('info');selectPersona('${name}')">INFO</button>
+              <button class="btn-sm danger" onclick="deletePersona('${name}')">DEL</button>
+            </div></td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function deletePersona(name) {
+  if (!confirm(`Delete persona '${name}'? This cannot be undone.`)) return;
+  delete personas[name];
+  if (activePersona === name) { activePersona=null; updateChatHeader(); }
+  saveAll();
+  renderSidebar();
+  renderList();
+}
+
+// ── Populate selects ───────────────────────────────────────
+function populatePersonaSelects() {
+  const names = Object.keys(personas).sort();
+  ['evolvePersona'].forEach(id=>{
+    const sel = document.getElementById(id);
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">— Select —</option>';
+    names.forEach(n=>{ const o=document.createElement('option'); o.value=n; o.textContent=n; sel.appendChild(o); });
+    if (cur && names.includes(cur)) sel.value=cur;
+  });
+}
+
+// ── Output helper ──────────────────────────────────────────
+function showOutput(el, type, text) {
+  el.className = `output-box visible ${type}`;
+  el.textContent = text;
+}
+
+// ── File drop / select ────────────────────────────────────
+function handleDragOver(e, id) {
+  e.preventDefault();
+  document.getElementById(id)?.classList.add('dragover');
+}
+function handleDragLeave(id) {
+  document.getElementById(id)?.classList.remove('dragover');
+}
+function handleDrop(e, targetId) {
+  e.preventDefault();
+  const file = e.dataTransfer.files[0];
+  if (file) readFileToTextarea(file, targetId);
+}
+function handleFileSelect(e, targetId) {
+  const file = e.target.files[0];
+  if (file) readFileToTextarea(file, targetId);
+}
+function readFileToTextarea(file, targetId) {
+  const reader = new FileReader();
+  reader.onload = ev => { document.getElementById(targetId).value = ev.target.result; };
+  reader.readAsText(file, 'utf-8');
+}
+
+// ── Sample persona (Aria) ───────────────────────────
+function loadSamplePersona() {
+  if (personas['Aria']) return;
+  // Aria's vector as described in the brief
+  const vec = [
+    0.2,    // valence    (positive)
+    0.566,  // arousal
+    0.4,    // persistence
+    0.3,    // volatility
+    0.997,  // curiosity  ← max
+    0.7,    // stability
+    0.5,    // rhythm
+    0.1,    // depth
+    1.000,  // openness   ← max
+    0.7,    // warmth
+    0.566,  // intensity
+    0.8,    // uniqueness
+  ];
+  const ts = new Date().toISOString();
+  personas['Aria'] = {
+    name: 'Aria',
+    version: 1,
+    created_at: ts,
+    updated_at: ts,
+    vector: vec,
+    gps_hash: 'sample_aria01',
+    description: personalityToDescription(vec, 'Aria'),
+    metadata: { device:'IQM Garnet', source:'sample', sample:true },
+    evolution_history: [{timestamp:ts, version:1, vector:[...vec], gps_count:64}]
+  };
+  saveAll();
+}
+
+// ── Init ───────────────────────────────────────────────────
+loadAll();
+loadSamplePersona();
+renderSidebar();
+populatePersonaSelects();
+updateChatHeader();
+
+// Periodic Ollama check
+checkOllama();
+setInterval(checkOllama, 15000);
+</script>
+</body>
+</html>

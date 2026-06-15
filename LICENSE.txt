@@ -1,0 +1,39 @@
+Copyright (c) 2026 Takeshi Okuda (okudat9) — Quantum-6502
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to use,
+copy, modify, and distribute the Software for NON-COMMERCIAL purposes only,
+subject to the following conditions:
+
+NON-COMMERCIAL USE ONLY
+  This Software may be used freely for:
+    - Academic research
+    - Educational purposes
+    - Personal experimentation
+    - Non-profit scientific work
+
+PROHIBITED WITHOUT WRITTEN PERMISSION
+  The following uses are strictly prohibited without prior written consent
+  from the copyright holder:
+    - Commercial products or services
+    - SaaS or API offerings incorporating this Software
+    - Any use intended to generate revenue
+    - Integration into proprietary AI systems or products
+
+ATTRIBUTION REQUIRED
+  All copies or substantial portions of the Software must include:
+    - This copyright notice
+    - The following citation where applicable:
+
+      Takeshi Okuda, "QPUF-Persona: Quantum PUF-Based Evolving AI Personality System",
+      Quantum-6502, Osaka, Japan, 2026.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Contact: o93dice@gmail.com
